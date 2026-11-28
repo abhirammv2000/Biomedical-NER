@@ -18,8 +18,8 @@ mining end to end.
 1. **NER**: finds chemical & disease mentions (fine-tuned PubMedBERT).
 2. **Normalization**: links mentions to MeSH concept IDs.
 3. **Relation extraction**: decides, document-level, which chemical/disease
-   pairs are *chemical-induced disease* (a supervised model and a Claude-based
-   GenAI approach, compared head-to-head).
+   pairs are *chemical-induced disease* (a supervised PubMedBERT model; a
+   Claude-based extractor is built for comparison but has not been run).
 4. **Knowledge graph**: assembles signals into a DuckDB + NetworkX graph and
    runs graph algorithms (centrality, communities, link prediction).
 5. **Analytics**: topic modeling, clustering, and time-series trends of signals.
@@ -45,10 +45,10 @@ streamlit run app/dashboard.py            # dashboard
 - **Data:** 1,500 abstracts parsed; QC clean (0 offset errors, splits disjoint, 3,116 CID relations).
 - **Relation task:** document-level CID candidate set, ~5.4k pairs/split, **100% recall ceiling**.
 - **Normalization:** MeSH dictionary linker, **~98% precision-when-predicted** (+fuzzy fallback).
-- **Knowledge graph:** 1,262 nodes / 2,434 edges in DuckDB; centrality, **10 toxicity communities**, link-prediction hypotheses.
+- **Knowledge graph:** 1,262 nodes / 2,434 edges in DuckDB, built from the curated relations; centrality, **10 toxicity communities**, link-prediction hypotheses.
 - **Biostatistics:** **49 chemicals** significantly enriched as inducers (Fisher exact, BH-FDR q<0.05).
 - **Topics/trends:** 26 coherent BERTopic topics; signal time-series 1968-2016 (PubMed years via E-utilities).
-- **GenAI study:** a Claude Opus 4.8 structured-output relation extractor is built, but only the no-API baseline (co-occurrence, F1 0.46) has been run. The Claude arm has not been evaluated.
+- **GenAI study:** a Claude Opus 4.8 structured-output relation extractor is built, but only the no-API baseline (same-sentence co-occurrence, F1 0.46 on the first 100 test abstracts) has been run. The Claude arm has not been evaluated.
 - **Supervised models:** PubMedBERT NER + relation trained on **GCP T4** (`scripts/gcp_train.sh`).
 
 See [reports/REPORT.md](reports/REPORT.md) for the full technical writeup and [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap.
