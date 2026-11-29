@@ -19,12 +19,11 @@ abstracts, whose CID relations were curated by **CTD (Comparative Toxicogenomics
 Database)** curators, which makes it a realistic proxy for literature-based
 safety surveillance rather than a generic NER benchmark.
 
-Design principle throughout: **real-world deployability over leaderboard score.**
-NER on BC5CDR is saturated (chem ~93-95 F1, disease ~86-90 F1 across PubMedBERT
-/ BINDER / OpenMed NER), so it is treated as a solved component. The effort goes
-into the parts that are still unsaturated: document-level relation
-extraction, concept normalization, the knowledge graph, a GenAI build-vs-buy
-study, and an auditable end-to-end pipeline.
+NER on BC5CDR is close to solved (chemicals ~93-95 F1, diseases ~86-90 F1 across
+PubMedBERT, BINDER and OpenMed NER), so it is treated as a component. Most of the
+effort goes into the parts that are not: document-level relation extraction,
+concept normalization, the knowledge graph, and a pipeline where every signal can
+be traced back to its abstract.
 
 ## 2. Data & quality controls
 
@@ -69,7 +68,7 @@ a fuzzy fallback for unseen surface forms:
 is coverage on unseen concepts. A production system would add a full-MeSH
 embedding/retrieval linker (see next steps).
 
-### 3.3 Document-level relation extraction (the hard core)
+### 3.3 Document-level relation extraction
 The CID relation is annotated at the **document level over concept pairs**, often
 cross-sentence. Formulation: enumerate every (chemical concept, disease concept)
 co-occurring in an abstract and classify CID vs. not. Candidate set: ~5,400
@@ -83,10 +82,11 @@ on the GCP T4. Test results on the positive (CID) class:
 |---:|---:|---:|---:|
 | 0.648 | 0.703 | **0.674** | 0.866 |
 
-A competitive document-level CID result (cross-sentence relations, gold entities)
-and the main technical contribution of the project.
+This uses gold entities and gold concept ids. It is the main modelling work in the
+project. End to end, with predicted entities and the normalizer above, the score
+would be lower; that has not been measured.
 
-### 3.4 GenAI build-vs-buy study
+### 3.4 LLM comparison (built, not yet run)
 The relation step is also implemented with **Claude Opus 4.8** using structured
 outputs (`output_config.format`) for guaranteed-parseable JSON, given the same
 gold concept inputs as the supervised model, with cost + latency tracked
@@ -99,20 +99,21 @@ the naive floor and lets the full evaluation run without an API key:
 | Supervised PubMedBERT (GCP T4) | 0.648 | 0.703 | **0.674** | $0 (after training) |
 | Claude Opus 4.8 (few-shot, structured) | _run with key_ | | | |
 
-The supervised model beats the naive co-occurrence floor by a wide margin
-(0.674 vs 0.46 F1); the Claude arm is wired to slot in the accuracy/cost/latency
-trade-off once run on the held-out set with a key.
-
-This is the question most pharma DS teams have to answer at some point:
-*when is a fine-tuned encoder worth it vs. a general LLM?* Answered here with
-F1, $/doc, latency, and failure-mode analysis rather than a single number.
+The co-occurrence row is the first 100 test abstracts; the supervised row is all
+500. On all 500 the same co-occurrence rule scores 0.41 F1. The Claude row is
+empty because that run has not been done. Once it is, the table answers whether
+the fine-tuned encoder is worth it against a general LLM on F1, cost per abstract
+and latency.
 
 ### 3.5 Knowledge graph + graph algorithms (SQL: DuckDB)
-Signals assembled into a directed chemical/disease graph: **1,262 nodes**
+The curated (gold) CID relations from all three splits are assembled into a
+directed chemical/disease graph. Building it from the relation model's
+predictions is the next step (`signals_from_gold` in `scripts/run_build_graph.py`
+is the swap point). The graph has **1,262 nodes**
 (660 chemicals, 602 diseases), **2,434 edges**, persisted to **DuckDB** with a
 SQL query layer (`signals`, `chemicals`, `diseases` tables).
 
-- **Centrality**: top inducer chemicals are biomedically sensible: cocaine,
+- **Centrality**: the top inducer chemicals match known toxicology: cocaine,
   doxorubicin (cardiotoxicity), amiodarone, tacrolimus, 5-FU.
 - **Community detection** (Louvain): **10 toxicity clusters** grouping
   co-implicated chemicals and conditions.
